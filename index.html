@@ -4,6 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Planejador de Builds CK3</title>
+<meta name="description" content="Planejador de builds para Crusader Kings III: perks, legados, traços, tradições e domicílio para o seu objetivo. Build planner for CK3, in Portuguese and English.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="CK3 Build Planner">
+<meta property="og:title" content="CK3 Build Planner · Planejador de Builds">
+<meta property="og:description" content="A melhor build para o seu objetivo: perks, legados, traços, tradições e domicílio. The best build for your goal: perks, legacies, traits, traditions and domicile.">
+<meta property="og:url" content="https://shandians.github.io/ck3-planejador/">
+<meta property="og:image" content="https://shandians.github.io/ck3-planejador/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#d9b45a">
 <style>
   :root {
     --bg: #15120e; --panel: #1f1a14; --panel2: #2a231a; --line: #3d3325;
@@ -69,7 +80,7 @@
   .empty { color: var(--muted); font-style: italic; font-size: 13px; }
   button.small { background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 5px 10px; cursor: pointer; }
   /* ícones do jogo: folha icones.png, 32 por linha */
-  .ic { display: inline-block; flex: none; background-image: url("icones.png?v=202612061802"); background-repeat: no-repeat; vertical-align: middle; }
+  .ic { display: inline-block; flex: none; background-image: url("icones.png?v=202612061817"); background-repeat: no-repeat; vertical-align: middle; }
   .ic.none { background: none; }
   .ic.lt { background-color: #d8c59b; border-radius: 6px; box-shadow: inset 0 0 0 1px #00000040; }
   .chip .ic { margin: -3px 6px -3px -6px; }
@@ -104,6 +115,12 @@
   .bottom > summary { font: 600 16px Georgia, serif; color: var(--gold2); padding: 12px 16px; cursor: pointer; }
   .bottom .sb { padding: 0 16px 14px; }
   #govIc:empty { display: none; }
+  .bh { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .bh h2 { margin: 0; }
+  .share { background: var(--gold); color: #1a140b; border: 0; border-radius: 999px; padding: 6px 14px; font-weight: 700; font-size: 13px; cursor: pointer; }
+  .share:hover, .share:focus-visible { background: var(--gold2); outline: none; }
+  .shareOk { color: var(--good); font-size: 13px; }
+  .shareUrl { width: min(420px, 70vw); background: var(--panel2); color: var(--text); border: 1px solid var(--gold); border-radius: 6px; padding: 5px 8px; font-size: 12px; }
   /* componentes no estilo do jogo */
   .build .gl .cmp { display: block; margin-top: 6px; background: none; border: 0; padding: 0; color: var(--gold); font-size: 12px; text-transform: none; letter-spacing: 0; cursor: pointer; }
   .build .gl .cmp:hover { text-decoration: underline; }
@@ -850,11 +867,38 @@ function relabel() {
   $('gov').value = state.gov;
   $('assume').innerHTML = Object.keys(A_DEF).map(k => `<label>${esc(A_DEF[k][isEn() ? 2 : 1])}<input type="number" step="any" data-k="${k}" value="${A[k]}"></label>`).join('');
 }
+// ---------------- link da build ----------------
+// #g=governo&p=propósito&o=objetivo&s=1&a=premissa:valor;premissa:valor (só as premissas mudadas)
+function buildHash() {
+  const q = new URLSearchParams();
+  q.set('g', state.gov); if (state.purpose) q.set('p', state.purpose); q.set('o', state.goal);
+  if (state.situational) q.set('s', '1');
+  const a = Object.keys(A_DEF).filter(k => A[k] !== A_DEF[k][0]).map(k => k + ':' + A[k]).join(';');
+  if (a) q.set('a', a);
+  return q.toString();
+}
+function readHash() {
+  if (location.hash.length < 3) return;
+  const q = new URLSearchParams(location.hash.slice(1));
+  if (GOV[q.get('g')]) state.gov = q.get('g');
+  if (PUR[q.get('p')]) state.purpose = q.get('p');
+  if (q.get('o') in GOALS_TXT) state.goal = q.get('o');
+  state.situational = q.get('s') === '1';
+  // premissas: as do link; as que não vêm no link ficam no padrão
+  for (const k in A_DEF) A[k] = A_DEF[k][0];
+  for (const part of (q.get('a') || '').split(';')) {
+    const [k, v] = part.split(':');
+    if (k in A_DEF && v !== '' && isFinite(+v)) A[k] = +v;
+  }
+}
 function setLang(l) { lang = l; try { localStorage.setItem('ck3lang', l); } catch (e) {} relabel(); render(); }
 document.querySelectorAll('[data-lang]').forEach(b => b.addEventListener('click', () => setLang(b.dataset.lang)));
 function init() {
   loadA();
   try { Object.assign(state, JSON.parse(localStorage.getItem('ck3bp_state') || '{}')); } catch (e) {}
+  readHash();   // link compartilhado tem prioridade
+  // outro link colado na mesma aba
+  window.addEventListener('hashchange', () => { readHash(); relabel(); $('optSituational').checked = !!state.situational; render(); });
   if (!GOV[state.gov]) state.gov = 'merchant_government';
   relabel();
   $('optSituational').checked = !!state.situational;
@@ -871,6 +915,18 @@ function init() {
       pn.closest('.comp').querySelectorAll('[data-info]').forEach(n => n.classList.toggle('sel', n === pn));
       return;
     }
+    if (e.target.closest('[data-share]')) {
+      const url = location.href, ok = $('shareOk');
+      const done = () => { ok.textContent = I('Link copiado! Cole no Discord, Reddit ou WhatsApp.', 'Link copied! Paste it on Discord, Reddit or WhatsApp.'); };
+      // sem permissão para copiar: mostra o link selecionado para Ctrl+C
+      const manual = () => {
+        ok.innerHTML = `<input class="shareUrl" readonly aria-label="${I('Link da build', 'Build link')}"> ${I('aperte Ctrl+C para copiar', 'press Ctrl+C to copy')}`;
+        const inp = ok.querySelector('input'); inp.value = url; inp.focus(); inp.select();
+      };
+      if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(url).then(done, manual);
+      else manual();
+      return;
+    }
     const b = e.target.closest('[data-go]'); if (!b) return;
     const sec = $(b.dataset.go); if (!sec) return;
     sec.open = true; OPEN.add(sec.id);
@@ -880,7 +936,6 @@ function init() {
 }
 
 function render() {
-  try { localStorage.setItem('ck3bp_state', JSON.stringify({ gov: state.gov, purpose: state.purpose, goal: state.goal, situational: state.situational })); } catch (e) {}
   const pg = purposeGroup();
   if (pg && (!state.purpose || !PUR[state.purpose] || PUR[state.purpose].group !== pg)) {
     state.purpose = pg === 'company_purpose' ? 'company_purpose_creditor' : DATA.purposes.find(p => p.group === pg).key;
@@ -888,6 +943,8 @@ function render() {
   if (!pg) state.purpose = null;
   state.track = trackOf(state.purpose);
   clearWeights();
+  try { localStorage.setItem('ck3bp_state', JSON.stringify({ gov: state.gov, purpose: state.purpose, goal: state.goal, situational: state.situational })); } catch (e) {}
+  try { history.replaceState(null, '', '#' + buildHash()); } catch (e) {}
 
   // resultados para todos os objetivos (para a recomendação de propósito)
   const res = compute(state.goal);
@@ -942,7 +999,7 @@ function render() {
   b += group(I('Tradições culturais', 'Cultural traditions'), cards(
     res.trads.slice(0, 3).map(x => ({ key: x.t.key, ic: x.t.ic, name: x.t.name, v: x.v, m: x.m, tag: I('tradição', 'tradition'),
       badge: x.t.cond ? `<span class="badge warn">${I('tem requisito', 'has requirement')}</span>` : '' })), goal, 'td_box', 60), 'sec-trad');
-  let h = `<section class="card wide build"><h2>${I('Sua build', 'Your build')}</h2><div class="hint">${I('O melhor de cada parte para o objetivo escolhido, mostrado como no jogo. Clique em qualquer item para ver os bônus.', 'The best of each part for the chosen goal, shown like in the game. Click any item to see its bonuses.')}</div>${legend}${b}</section>`;
+  let h = `<section class="card wide build"><div class="bh"><h2>${I('Sua build', 'Your build')}</h2><button type="button" class="share" data-share>🔗 ${I('Copiar link desta build', 'Copy link to this build')}</button><span class="shareOk" id="shareOk" role="status"></span></div><div class="hint">${I('O melhor de cada parte para o objetivo escolhido, mostrado como no jogo. Clique em qualquer item para ver os bônus.', 'The best of each part for the chosen goal, shown like in the game. Click any item to see its bonuses.')}</div>${legend}${b}</section>`;
 
   // ---------- 2. detalhes, recolhidos ----------
   h += `<div class="dhead">${I('Detalhes e comparações', 'Details and comparisons')}</div>`;
