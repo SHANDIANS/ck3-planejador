@@ -122,6 +122,11 @@
   .ap-main { background: var(--gold, #d9b45a); color: #1a140b; border: 0; border-radius: 8px; padding: 9px 14px; font-weight: 700; cursor: pointer; text-decoration: none; font-size: 14px; }
   .ap-close { background: var(--panel2, #2a231a); color: var(--text, #ece3d0); border: 1px solid var(--line, #3d3325); border-radius: 6px; padding: 7px 12px; cursor: pointer; }
   .ap-ok { color: #7fc47f; font-size: 13px; }
+  .ap-top { background: var(--gold, #d9b45a); color: #1a140b; border: 0; border-radius: 999px; padding: 4px 12px; font-size: 13px; font-weight: 700; cursor: pointer; margin-right: 6px; white-space: nowrap; }
+  .ap-top:hover, .ap-top:focus-visible { background: var(--gold2, #f0d27e); outline: none; }
+  /* o título não passa por baixo dos botões do topo; em telas menores os botões ficam acima do título */
+  @media (min-width: 1001px) { header h1 { padding-right: 230px; } }
+  @media (max-width: 1000px) { header .lang { position: static !important; margin-bottom: 10px; justify-content: flex-end; } }
 </style>
 <div class="ap-foot"><button class="ap-btn" id="apOpen" type="button"></button></div>
 <div class="ap-bg" id="apBg" hidden>
@@ -146,19 +151,24 @@
 {
   const PIX_KEY = 'c3c46dfd-bda6-43c2-8355-cc7c1e2bf4c3', PIX_NAME = 'SHANDIANS', PIX_CITY = 'BRASIL';
   const TXT = {
-    pt: { btn: '☕ Gostou? Apoie o projeto', title: 'Apoie o projeto',
+    pt: { top: '☕ Apoiar', btn: '☕ Gostou? Apoie o projeto', title: 'Apoie o projeto',
       intro: 'Estas ferramentas são gratuitas. Se elas te ajudaram, qualquer valor ajuda a manter e melhorar.',
       kofi: 'Do exterior, com cartão ou PayPal:', close: 'Fechar', copy: 'Copiar código Pix', ok: 'Copiado! Cole no app do seu banco, em Pix copia e cola.' },
-    en: { btn: '☕ Enjoying this? Support the project', title: 'Support the project',
+    en: { top: '☕ Support', btn: '☕ Enjoying this? Support the project', title: 'Support the project',
       intro: 'These tools are free. If they helped you, any amount helps keep them going.',
       kofi: 'Card or PayPal:', close: 'Close', copy: 'Copy Pix code', ok: 'Copied!' }
   };
   const $a = id => document.getElementById(id);
+  // botão também no topo, ao lado de PT/EN, para ser visto sem rolar a página
+  const top = document.createElement('button');
+  top.type = 'button'; top.className = 'ap-top'; top.id = 'apTop';
+  const langBox = document.querySelector('header .lang');
+  if (langBox) langBox.prepend(top); else { const h = document.querySelector('header'); if (h) h.appendChild(top); }
   let T;
   // a página pode trocar o idioma (botões PT/EN); sem isso, segue o idioma do navegador
   window.apoioSetLang = lang => {
     const pt = lang === 'pt'; T = TXT[pt ? 'pt' : 'en'];
-    $a('apOpen').textContent = T.btn; $a('apTitle').textContent = T.title; $a('apIntro').textContent = T.intro;
+    $a('apOpen').textContent = T.btn; $a('apTop').textContent = T.top; $a('apTitle').textContent = T.title; $a('apIntro').textContent = T.intro;
     $a('apKofiTxt').textContent = T.kofi; $a('apClose').textContent = T.close; $a('apCopy').textContent = T.copy; $a('apOk').textContent = '';
     // Ko-fi primeiro para quem não usa português
     if (pt) $a('apPix').after($a('apKofi')); else $a('apKofi').after($a('apPix'));
@@ -195,8 +205,10 @@
     document.head.appendChild(s);
   }
   const open = () => { $a('apBg').hidden = false; drawQr(); $a('apClose').focus(); };
-  const close = () => { $a('apBg').hidden = true; $a('apOpen').focus(); };
-  $a('apOpen').addEventListener('click', open);
+  let opener = null;
+  const close = () => { $a('apBg').hidden = true; (opener || $a('apOpen')).focus(); };
+  $a('apOpen').addEventListener('click', () => { opener = $a('apOpen'); open(); });
+  $a('apTop').addEventListener('click', () => { opener = $a('apTop'); open(); });
   $a('apClose').addEventListener('click', close);
   $a('apBg').addEventListener('click', e => { if (e.target === $a('apBg')) close(); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$a('apBg').hidden) close(); });
